@@ -1100,10 +1100,10 @@
     }
 
     // 获取当前时刻对应的 GMT+8 时间对象（无论本地/浏览器处于哪个时区，均换算为 GMT+8）
-    function getNowInGMT8() {
+    function getNowInUtc8() {
       const now = new Date();
-      const GMTMs = now.getTime() + now.getTimezoneOffset() * 60000;
-      return new Date(GMTMs + 8 * 3600 * 1000);
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      return new Date(utcMs + 8 * 3600 * 1000);
     }
 
     // 将日期时间字符串按 GMT+8 格式化为：xx月xx日 xx:xx (GMT+8)，空值按 fallback 返回
@@ -1116,17 +1116,17 @@
       }
       const d = new Date(dtLocalStr);
       if (isNaN(d.getTime())) return fallbackText;
-      const GMT8Date = new Date(d.getTime() + (d.getTimezoneOffset() + 8 * 60) * 60000);
+      const utc8Date = new Date(d.getTime() + (d.getTimezoneOffset() + 8 * 60) * 60000);
       const pad = n => String(n).padStart(2, '0');
-      return `${pad(GMT8Date.getMonth() + 1)}月${pad(GMT8Date.getDate())}日 ${pad(GMT8Date.getHours())}:${pad(GMT8Date.getMinutes())} (GMT+8)`;
+      return `${pad(utc8Date.getMonth() + 1)}月${pad(utc8Date.getDate())}日 ${pad(utc8Date.getHours())}:${pad(utc8Date.getMinutes())} (GMT+8)`;
     }
 
-    // 将任意带时区偏移（如 GMT+0 / GMT-5 / GMT-4 / 北京时间 / EST）的时间字符串换算为 GMT+8
-    function convertTextTimeToGMT8(str) {
+    // 将任意带时区偏移（如 UTC+0 / UTC-5 / GMT-4 / 北京时间 / EST）的时间字符串换算为 GMT+8
+    function convertTextTimeToUtc8(str) {
       if (!str) return '';
       let out = String(str);
-      // 匹配类似 "10:00 (GMT+0)" 或 "12:00 (GMT-5)" 或 "14:30（GMT+9）"
-      out = out.replace(/([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*[（(]\s*(?:GMT|GMT)([+-]\d{1,2})\s*[）)]/gi,
+      // 匹配类似 "10:00 (UTC+0)" 或 "12:00 (GMT-5)" 或 "14:30（UTC+9）"
+      out = out.replace(/([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*[（(]\s*(?:UTC|GMT)([+-]\d{1,2})\s*[）)]/gi,
         (_, hh, mm, ss, offsetStr) => {
           const srcOffset = parseInt(offsetStr, 10);
           const diffHours = 8 - srcOffset;
@@ -1139,19 +1139,19 @@
         }
       );
       // 统一将 GMT+8 / 北京时间 / GMT+8 规范标注为 GMT+8
-      out = out.replace(/[（(]\s*(?:GMT\+8|北京时间|GMT\+8)\s*[）)]/gi, ' （GMT+8）');
+      out = out.replace(/[（(]\s*(?:GMT\+8|北京时间|UTC\+8)\s*[）)]/gi, ' （GMT+8）');
       return out;
     }
 
     // 初始化默认时间（按 GMT+8 时区）
     function initDefaultTimes() {
-      const nowGMT8 = getNowInGMT8();
-      const startGMT8 = new Date(nowGMT8.getTime() + 2.5 * 3600 * 1000);
-      startGMT8.setMinutes(0, 0, 0);
-      const endGMT8 = new Date(startGMT8.getTime() + 2 * 3600 * 1000);
+      const nowUtc8 = getNowInUtc8();
+      const startUtc8 = new Date(nowUtc8.getTime() + 2.5 * 3600 * 1000);
+      startUtc8.setMinutes(0, 0, 0);
+      const endUtc8 = new Date(startUtc8.getTime() + 2 * 3600 * 1000);
 
-      document.getElementById('startTime').value = toDateTimeLocalStr(startGMT8);
-      document.getElementById('endTime').value = toDateTimeLocalStr(endGMT8);
+      document.getElementById('startTime').value = toDateTimeLocalStr(startUtc8);
+      document.getElementById('endTime').value = toDateTimeLocalStr(endUtc8);
     }
 
     function clearStartTime() {
@@ -1483,13 +1483,13 @@
         reasonText = '未侦测到/未指定开始时间（开始=即刻）→ 判定为【临时维护通知】';
       } else {
         // 发布时间预设为【当前】（GMT+8），与开始时间（GMT+8）直接计算差值
-        const nowGMT8 = getNowInGMT8();
+        const nowUtc8 = getNowInUtc8();
         const sm = String(startStr).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-        const startGMT8 = sm
-          ? new Date(Date.GMT(parseInt(sm[1], 10), parseInt(sm[2], 10) - 1, parseInt(sm[3], 10), parseInt(sm[4], 10) - 8, parseInt(sm[5], 10)))
+        const startUtc8 = sm
+          ? new Date(Date.UTC(parseInt(sm[1], 10), parseInt(sm[2], 10) - 1, parseInt(sm[3], 10), parseInt(sm[4], 10) - 8, parseInt(sm[5], 10)))
           : new Date(startStr);
-        const nowGMTMs = Date.GMT(nowGMT8.getFullYear(), nowGMT8.getMonth(), nowGMT8.getDate(), nowGMT8.getHours() - 8, nowGMT8.getMinutes());
-        const diffMs = startGMT8.getTime() - nowGMTMs;
+        const nowUtcMs = Date.UTC(nowUtc8.getFullYear(), nowUtc8.getMonth(), nowUtc8.getDate(), nowUtc8.getHours() - 8, nowUtc8.getMinutes());
+        const diffMs = startUtc8.getTime() - nowUtcMs;
         const diffHours = diffMs / (1000 * 3600);
 
         if (diffHours >= 2) {
@@ -2361,7 +2361,7 @@
       const detectedPeriods = [];
 
       // 提取全局时区提示（如 北京时间 / GMT+8 / 美东时间）
-      const globalTzMatch = fullStr.match(/[（(]\s*(GMT[+-]\d+|北京时间|美东时间|GMT[+-]\d+)\s*[）)]/i);
+      const globalTzMatch = fullStr.match(/[（(]\s*(GMT[+-]\d+|北京时间|美东时间|UTC[+-]\d+)\s*[）)]/i);
       const globalTzSuffix = globalTzMatch ? ` （${globalTzMatch[1]}）` : '';
 
       // 3A. DOM 显式分期
@@ -2439,7 +2439,7 @@
 
       if (totalTimeRaw) {
         let rawTimeVal = totalTimeRaw.replace(/共计.*$/, '').trim();
-        const tzMatch = rawTimeVal.match(/[（(]\s*(GMT[+-]\d+|北京时间|美东时间|GMT[+-]\d+)\s*[）)]/i);
+        const tzMatch = rawTimeVal.match(/[（(]\s*(GMT[+-]\d+|北京时间|美东时间|UTC[+-]\d+)\s*[）)]/i);
         const tzSuffix = tzMatch ? ` （${tzMatch[1]}）` : globalTzSuffix;
         const dailyRangeMatch = rawTimeVal.match(/([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*[\-~至到—–]\s*([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?/);
 
@@ -2827,9 +2827,9 @@
         .map(inp => inp.value.trim())
         .filter(Boolean);
 
-      const timeBlockLines = [`【活动时间】${convertTextTimeToGMT8(totalTime)}`];
+      const timeBlockLines = [`【活动时间】${convertTextTimeToUtc8(totalTime)}`];
       if (periodInputs.length > 0) {
-        periodInputs.forEach(p => timeBlockLines.push(convertTextTimeToGMT8(p)));
+        periodInputs.forEach(p => timeBlockLines.push(convertTextTimeToUtc8(p)));
       }
 
       const rulesBlock = rules ? rules : '1. 详情请见活动页面说明。';
